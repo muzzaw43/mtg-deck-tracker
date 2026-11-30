@@ -393,6 +393,18 @@
   const RARS = ["common", "uncommon", "rare", "mythic"];
   let LIVE = null; // { rate, p: { scryfallId: [usd, usd_foil, usd_etched] } }
   const setLive = (l) => { LIVE = l; };
+  let CK = null; // Card Kingdom retail USD: { at, p: { scryfallId: [nonfoil, foil] } }
+  const setCK = (c) => { CK = c; };
+  const rowCK = (r) => { if (!CK || !r.sid || !CK.p[r.sid]) return null; const [n, f] = CK.p[r.sid], foil = String(r.foil || "").toLowerCase();
+    const v = foil && foil !== "normal" ? (f != null ? f : n) : (n != null ? n : f); return v == null ? null : v; };
+  // Card Kingdom deck total, like Moxfield's "Deck Prices" (all cards, and without basic lands).
+  const deckValueCK = (rows, deck) => {
+    if (!CK) return null;
+    const mine = rows.filter((r) => norm(r.binder) === norm(deck.name || "")); if (!mine.length) return null;
+    let all = 0, noBasics = 0, unpriced = 0;
+    for (const r of mine) { const v = rowCK(r); if (v == null) { unpriced += r.qty; continue; } all += v * r.qty; if (!isBasic(r.name)) noBasics += v * r.qty; }
+    return { all, noBasics, unpriced, cards: mine.reduce((s, r) => s + r.qty, 0), at: CK.at };
+  };
   const liveAUD = (r) => {
     if (!LIVE || !r.sid || !LIVE.p[r.sid]) return null;
     const [n, f, e] = LIVE.p[r.sid], foil = String(r.foil || "").toLowerCase(), want = foil === "etched" ? e : foil === "foil" ? f : n;
@@ -1050,7 +1062,7 @@
     buildIndex, resolve, keyOf, cardInfo, buildOwnership,
     setLegal, sleeveList, foilSuggestions, pencilStatus, isReflected, syncDeckLists, swapShown, evalWishlist,
     activePencils, commandersOf, deckMap, deckTotal, applySwaps, deckText,
-    eligibleRows, printings, printKeyOf, collectionEntries, filterCollection, sortCollection, binderSummary, TYPE_CHIPS, deckStats, classifyRoles, classifyRolesEx, ROLE_KEYS, allocateDeck, pickConflicts, rebuildCSV, rebuildText, buildClaims, sumQty, runChecks, buildTrades, RARS, rowAUD, setLive, basicNames, basicHolders, tidyPlan, printKey, tickEntries, snapPrint, matchTitle, matchAnyTitle, fuzzyEntry, lev, indexBySetCn, fixDigits, cnNum, parseCollector, matchScan, whereIs, upgradeCandidates, deckValue, deckValueUSD, GAP_ROLES, tradesCSV, tradesText,
+    eligibleRows, printings, printKeyOf, collectionEntries, filterCollection, sortCollection, binderSummary, TYPE_CHIPS, deckStats, classifyRoles, classifyRolesEx, ROLE_KEYS, allocateDeck, pickConflicts, rebuildCSV, rebuildText, buildClaims, sumQty, runChecks, buildTrades, RARS, rowAUD, setLive, setCK, deckValueCK, basicNames, basicHolders, tidyPlan, printKey, tickEntries, snapPrint, matchTitle, matchAnyTitle, fuzzyEntry, lev, indexBySetCn, fixDigits, cnNum, parseCollector, matchScan, whereIs, upgradeCandidates, deckValue, deckValueUSD, GAP_ROLES, tradesCSV, tradesText,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MTG = api;

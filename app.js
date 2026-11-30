@@ -177,12 +177,16 @@
       if (S.decks.length && S.tab === "data") S.tab = "decks";
     } catch (e) { S.error = e.message; }
     S.busy = ""; try { recompute(); } catch (e) { S.error = "Loaded, but processing failed: " + e.message; } status(); render(); verifyLegality();
-    if (S.rows.length) setTimeout(loadLivePrices, 800);
+    if (S.rows.length) { setTimeout(loadLivePrices, 800); loadCK(); }
   }
 
   /* ---------- saving (needs a write token) ---------- */
   const b64 = (str) => { const by = new TextEncoder().encode(str); let bin = ""; by.forEach((c) => { bin += String.fromCharCode(c); }); return btoa(bin); };
   // Live market prices (Scryfall, USD) converted to AUD. Loads quietly in the background and is cached for a day; until then ManaBox's own prices show.
+  // Card Kingdom prices: a small file built from Card Kingdom's public price list (tools/ck_prices.py in the data repo).
+  async function loadCK() {
+    try { const j = JSON.parse(await gh("collection/ck_prices.json", true)); if (j && j.p) { M.setCK({ at: j.ckAt, built: j.built, p: j.p }); if (!document.querySelector(".modal") && S.tab !== "data" && !document.activeElement.matches("input,textarea,select")) render(); } } catch (e) { /* no file yet: TCGplayer only */ }
+  }
   async function loadLivePrices() {
     try {
       const sids = [...new Set(S.rows.map((r) => r.sid).filter(Boolean))];
@@ -687,11 +691,14 @@
       cols.map((c) => `<div class="prow"><span class="pip pip-${c}">${c}</span><div class="pcol"><div class="bar"><i class="c${c}" style="width:${Math.round((st.pips[c] / pipT) * 100)}%"></i></div><div class="muted">${COL_NAME[c]}: ${st.pips[c]} pips (${Math.round((st.pips[c] / pipT) * 100)}%)</div></div>
         <div class="pcol"><div class="bar"><i class="c${c}" style="width:${Math.round(((st.srcLand[c] + st.srcOther[c]) / srcMax) * 100)}%"></i></div><div class="muted">${st.srcLand[c]} lands + ${st.srcOther[c]} other = ${st.srcLand[c] + st.srcOther[c]} sources</div></div></div>`).join("");
     h += `<h3>Card types</h3><div class="muted">${["Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Planeswalker", "Battle", "Land", "Other"].filter((t) => st.types[t]).map((t) => `${t} ${st.types[t]}`).join(" · ")}</div>`;
-    { const dv = S.rows.length && M.deckValueUSD(S.rows, d);
-      if (dv) h += `<h3>Deck value</h3><div class="row"><b>US$${dv.usd.toFixed(2)}</b><span class="muted"> TCGplayer market price of each card's printing and finish in your deck binder, the same source Archidekt takes from Scryfall · about A$${dv.aud.toFixed(2)} at ${dv.rate.toFixed(3)} AUD per USD</span></div>` +
-        `<div class="muted">${dv.cards - dv.unpriced} of ${dv.cards} cards priced${dv.unpriced ? ` · ${dv.unpriced} with no market price are left out` : ""}. Prices come from Scryfall and refresh daily. Moxfield shows TCGplayer, Cardmarket and CardHoarder prices and Archidekt can also show Card Kingdom. Both price the printing in the list on their site, so a total can differ if that printing differs from the one in your binder.</div>` +
-        `<div class="muted">Most valuable: ${dv.top.map((x) => `${esc(plain(x.name))} US$${(x.each * x.qty).toFixed(2)}`).join(" · ")}</div>`;
-      else if (S.rows.length && !S.live) h += `<h3>Deck value</h3><div class="muted">Live prices are still loading.</div>`; }
+    { const dv = S.rows.length && M.deckValueUSD(S.rows, d), ck = S.rows.length && M.deckValueCK(S.rows, d);
+      if (ck || dv) {
+        h += `<h3>Deck value</h3>`;
+        if (ck) h += `<div class="row"><b>US$${ck.all.toFixed(2)}</b><span class="muted"> Card Kingdom · US$${ck.noBasics.toFixed(2)} without basic lands (the same two figures as Moxfield's Deck Prices)</span></div>`;
+        if (dv) h += `<div class="row"><b${ck ? ' style="font-weight:500"' : ""}>US$${dv.usd.toFixed(2)}</b><span class="muted"> TCGplayer market · about A$${dv.aud.toFixed(2)} at ${dv.rate.toFixed(3)} AUD per USD</span></div>`;
+        h += `<div class="muted">Each card is priced at the printing and finish in your deck binder. ${ck ? `Card Kingdom is retail near-mint from their price list of ${esc(ck.at || "")} UTC (refreshed when the collection is synced)${ck.unpriced ? `, ${ck.unpriced} cards have no Card Kingdom price and are left out` : ""}. ` : ""}Moxfield and Archidekt price the printing in the list on their site, so a total can differ if that printing differs from the one in your binder.</div>`;
+        if (dv) h += `<div class="muted">Most valuable (TCGplayer): ${dv.top.map((x) => `${esc(plain(x.name))} US$${(x.each * x.qty).toFixed(2)}`).join(" · ")}</div>`;
+      } else if (S.rows.length && !S.live) h += `<h3>Deck value</h3><div class="muted">Live prices are still loading.</div>`; }
     h += `<h3>Lands</h3><div class="muted">${st.lands} lands · ${st.tappedAlways} always enter tapped · ${st.tappedCond} enter tapped under some conditions (best guess from card text).</div></div>`;
     return h;
   }
@@ -1226,7 +1233,7 @@
     let h = `<button class="back" data-act="back">← All decks</button>
       <div class="hero">${ck ? artImg(ck, cmds[0], d, "art_crop", "heroimg") : ""}<div class="heroin"><div class="herot">${esc(d.name || d.slug)}</div>
       <div class="herom">${esc(cmds.join(" + "))}</div>
-      <div class="herom">${esc(d.status || "planned")} · ${M.deckTotal(m)} cards${S.rows.length && M.deckValue(S.rows, d) ? ` · worth about $${M.deckValue(S.rows, d).toFixed(0)} AUD` : ""}${(() => { const dv = S.rows.length && M.deckValueUSD(S.rows, d); return dv ? ` (US$${dv.usd.toFixed(0)} TCGplayer)` : ""; })()}${nMade ? ` · ${nMade} made by hand` : ""}${nPen ? ` · ${nPen} pencilled` : ""}${d.updated ? " · updated " + esc(d.updated) : ""}</div></div></div>
+      <div class="herom">${esc(d.status || "planned")} · ${M.deckTotal(m)} cards${S.rows.length && M.deckValue(S.rows, d) ? ` · worth about $${M.deckValue(S.rows, d).toFixed(0)} AUD` : ""}${(() => { const ck = S.rows.length && M.deckValueCK(S.rows, d), dv = S.rows.length && M.deckValueUSD(S.rows, d); return ck ? ` (US$${ck.all.toFixed(0)} Card Kingdom)` : dv ? ` (US$${dv.usd.toFixed(0)} TCGplayer)` : ""; })()}${nMade ? ` · ${nMade} made by hand` : ""}${nPen ? ` · ${nPen} pencilled` : ""}${d.updated ? " · updated " + esc(d.updated) : ""}</div></div></div>
       <div>${S.guides && S.guides.has(d.slug) ? `<button class="btn" data-act="guide" data-slug="${esc(d.slug)}">Strategy guide</button>` : ""}<button class="btn" data-act="stats">${S.statsOpen ? "Hide stats" : "Deck stats"}</button><button class="btn" data-act="upg">${S.upgOpen ? "Hide upgrades" : "Upgrade finder"}</button><button class="btn" data-act="tkopen" data-slug="${esc(d.slug)}">Check deck</button><button class="btn" data-act="exportdeck" data-slug="${esc(d.slug)}" data-mode="current">Export list</button>
       ${pens.some((p) => M.pencilStatus(p) === "made") ? `<button class="btn alt" data-act="exportdeck" data-slug="${esc(d.slug)}" data-mode="physical">Export list as it is physically</button>` : ""}
       ${pens.some((p) => ["approved", "made"].includes(M.pencilStatus(p))) ? `<button class="btn alt" data-act="exportdeck" data-slug="${esc(d.slug)}" data-mode="swaps">Export with confirmed changes</button>` : ""}
