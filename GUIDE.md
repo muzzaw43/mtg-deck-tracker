@@ -80,6 +80,7 @@ Each deck is one small file in `decks/`, for example `decks/my-first-deck.json`:
 - **`name` must match the ManaBox deck binder name exactly.** If it does, the app reads the real card list from your CSV and you don't have to type the 100 cards.
 - If you have no matching ManaBox deck binder, put the full list in `cards`.
 - `status` can be `built`, `planned` or `retired`.
+- `format` is optional. Leave it out for a Commander deck (100 cards, one commander, singleton, colour identity). Set `"format": "standard"` for a 60-card deck: the app then skips the commander, 100-card, singleton, colour-identity and Commander-legality checks, warns only if a card has more than 4 copies (basic lands excepted) or the deck has fewer than 60 cards, and shows a format tag on the deck tile. The Command Zone template in Deck stats is a Commander guide and doesn't apply.
 
 ### Step 7. Make an access token
 The app reads (and optionally writes) your private repo using a token that you paste into the app. It stays in your browser only.

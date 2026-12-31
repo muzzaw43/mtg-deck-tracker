@@ -147,6 +147,9 @@
 
   /* ---------- Decks ---------- */
   const activePencils = (deck) => (deck.pencilled || []).filter((p) => !["done", "dropped"].includes(norm(p.status)));
+  // Deck format: "commander" (the default, also when the field is missing) or any other value such as "standard" (a 60-card deck: no commander, no singleton rule, copy limit 4).
+  const formatOf = (deck) => { const f = norm((deck && deck.format) || "commander"); return f || "commander"; };
+  const isCommanderDeck = (deck) => formatOf(deck) === "commander";
   const commandersOf = (deck) => (Array.isArray(deck.commander) ? deck.commander : deck.commander ? [deck.commander] : []);
 
   function deckMap(deck, idx) {
@@ -272,10 +275,12 @@
       if (st === "retired") continue;
       const m = deckMap(d, idx);
       const total = deckTotal(m);
-      if (total !== 100) add(built ? "error" : "info", d, "", `${total} cards in the list (Commander needs 100)`);
+      const cmdr = isCommanderDeck(d);
+      if (cmdr) { if (total !== 100) add(built ? "error" : "info", d, "", `${total} cards in the list (Commander needs 100)`); }
+      else if (total < 60) add("info", d, "", `${total} cards in the list (a ${formatOf(d)} deck needs at least 60)`);
 
-      const cmdKeys = commandersOf(d).map((n) => keyOf(idx, n));
-      if (!cmdKeys.length) add("warn", d, "", "No commander set on this deck");
+      const cmdKeys = cmdr ? commandersOf(d).map((n) => keyOf(idx, n)) : [];
+      if (cmdr && !cmdKeys.length) add("warn", d, "", "No commander set on this deck");
       let cmdCI = null;
       for (const ck of cmdKeys) {
         const info = cardInfo(idx, ck);
@@ -287,14 +292,16 @@
       for (const [key, e] of m) {
         const info = cardInfo(idx, key);
         if (!info) { add("error", d, e.name, "Not found in the card DB"); continue; }
-        if (info.legal === false) {
+        if (cmdr && info.legal === false) {
           if (info.legalChecked) add("warn", d, info.name, `Scryfall confirms this is ${info.legalChecked.replace(/_/g, " ")} in Commander.`);
           else add("info", d, info.name, "The card DB flags this as not Commander-legal, but that flag is unreliable (it also marks plain legal cards) and hasn't been checked against Scryfall yet.");
         }
         if (cmdCI && info.ci.some((c) => !cmdCI.includes(c)))
           add("error", d, info.name, `Colour identity ${info.ci.join("") || "C"} is outside the commander's (${[...new Set(cmdCI)].join("") || "C"})`);
-        if (e.qty > 1 && !isBasic(info.name) && !info.anyNumber)
+        if (cmdr && e.qty > 1 && !isBasic(info.name) && !info.anyNumber)
           add("error", d, info.name, `${e.qty} copies in a singleton deck`);
+        if (!cmdr && e.qty > 4 && !isBasic(info.name) && !info.anyNumber)
+          add("error", d, info.name, `${e.qty} copies (a ${formatOf(d)} deck allows 4)`);
         if (haveCollection && built && !isBasic(info.name) && !(own.get(key) || { total: 0 }).total)
           add("warn", d, info.name, "Not in the collection CSV (CSV out of date, or list wrong?)");
       }
@@ -1061,7 +1068,7 @@
     DEFAULT_CONFIG, norm, isBasic, parseCSV, parseCollection, csvEscape,
     buildIndex, resolve, keyOf, cardInfo, buildOwnership,
     setLegal, sleeveList, foilSuggestions, pencilStatus, isReflected, syncDeckLists, swapShown, evalWishlist,
-    activePencils, commandersOf, deckMap, deckTotal, applySwaps, deckText,
+    activePencils, commandersOf, formatOf, isCommanderDeck, deckMap, deckTotal, applySwaps, deckText,
     eligibleRows, printings, printKeyOf, collectionEntries, filterCollection, sortCollection, binderSummary, TYPE_CHIPS, deckStats, classifyRoles, classifyRolesEx, ROLE_KEYS, allocateDeck, pickConflicts, rebuildCSV, rebuildText, buildClaims, sumQty, runChecks, buildTrades, RARS, rowAUD, setLive, setCK, deckValueCK, basicNames, basicHolders, tidyPlan, printKey, tickEntries, snapPrint, matchTitle, matchAnyTitle, fuzzyEntry, lev, indexBySetCn, fixDigits, cnNum, parseCollector, matchScan, whereIs, upgradeCandidates, deckValue, deckValueUSD, GAP_ROLES, tradesCSV, tradesText,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

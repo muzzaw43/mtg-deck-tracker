@@ -608,8 +608,8 @@
       const pc = act.filter((p) => M.pencilStatus(p) !== "made").length;
       const wn = S.wlEval.filter((w) => (w.decks || []).includes(d.slug) && ["missing", "partial"].includes(w.status)).length;
       const cm = M.commandersOf(d);
-      return `<div class="tile" data-act="open" data-slug="${esc(d.slug)}">${cm.length ? artImg(M.keyOf(S.idx, cm[0]), cm[0], d, "art_crop", "tileimg") : ""}<div class="tilein"><div class="row"><b>${esc(d.name || d.slug)}</b><span class="pill">${esc(d.status || "planned")}</span></div>
-        <div class="muted">${esc(cm.join(" + "))} · ${tot} cards</div>
+      return `<div class="tile" data-act="open" data-slug="${esc(d.slug)}">${cm.length ? artImg(M.keyOf(S.idx, cm[0]), cm[0], d, "art_crop", "tileimg") : ""}<div class="tilein"><div class="row"><b>${esc(d.name || d.slug)}</b><span>${M.isCommanderDeck(d) ? "" : `<span class="pill">${esc(M.formatOf(d))}</span> `}<span class="pill">${esc(d.status || "planned")}</span></span></div>
+        <div class="muted">${esc(cm.join(" + "))}${cm.length ? " · " : ""}${tot} cards</div>
         <div>${todo ? `<span class="pill todo">${todo} to do in ManaBox</span> ` : ""}${pc ? `<span class="pill pencil">${pc} pencilled</span> ` : ""}${er ? `<span class="pill err">${er} errors</span> ` : ""}${wa ? `<span class="pill warn">${wa} warnings</span> ` : ""}${wn ? `<span class="pill">${wn} on wishlist</span>` : ""}${S.reviewer && (d.pencilled || []).some(needsReview) ? ` <span class="pill todo">swap to review</span>` : ""}</div></div></div>`;
     }).join("") + `</div>`;
   }
@@ -662,7 +662,7 @@
     const mode = S.statsMode || "swaps", st = M.deckStats(d, S.idx, statsList(d), S.cfg), T = st.targets;
     let h = `<div class="card stats"><div class="row"><b>Deck stats</b><button class="btn alt" data-act="stats">Close</button></div>
       <div class="chips vt"><button data-act="statsmode" data-v="swaps" class="${mode === "swaps" ? "on" : ""}">With confirmed changes</button><button data-act="statsmode" data-v="current" class="${mode === "current" ? "on" : ""}">As ManaBox shows it</button></div>
-      <div class="muted">${st.total} cards plus ${st.commander.length ? esc(st.commander.map((c) => c.name).join(" + ")) : "no commander set"}. The commander isn't counted below.${st.unknown.length ? ` Not in the DB: ${esc(st.unknown.join(", "))}.` : ""}</div>`;
+      <div class="muted">${M.isCommanderDeck(d) ? `${st.total} cards plus ${st.commander.length ? esc(st.commander.map((c) => c.name).join(" + ")) : "no commander set"}. The commander isn't counted below.` : `${st.total} cards (${esc(M.formatOf(d))} deck, no commander). The Command Zone template below is a Commander guide, so ignore it for this deck.`}${st.unknown.length ? ` Not in the DB: ${esc(st.unknown.join(", "))}.` : ""}</div>`;
     h += `<h3>Command Zone template</h3><div class="muted">Roles are guessed from each card's text and can overlap (a card can count in two rows). Open a row, tap a card, and switch its roles if the guess is wrong.</div>`;
     const base = Object.assign({}, (S.cfg && S.cfg.template) || M.DEFAULT_CONFIG.template), custom = d.targets && Object.keys(d.targets).length;
     if (S.tgtEdit === d.slug) {
